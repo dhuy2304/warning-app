@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Cảnh Báo Tốc Độ</title>
+    <style>
+        body { text-align: center; font-family: sans-serif; padding: 20px; background: #1a1a1a; color: white; }
+        #speed-kmh { font-size: 6rem; font-weight: bold; color: #00ff00; margin: 0; }
+        #speed-ms { font-size: 1.5rem; color: #888; margin-bottom: 20px; }
+        .warning { color: red; font-size: 1.5rem; display: none; }
+    </style>
+</head>
+<body>
+    <h1>Tốc Độ</h1>
+    <div id="speed-kmh">0.0 km/h</div>
+    <div id="speed-ms">0.00 m/s</div>
+    <div id="alert-box" class="warning">⚠️ ĐANG VƯỢT TỐC ĐỘ!</div>
+
+    <script>
+        const speedLimit = 50; 
+        let violationCount = 0;
+        let lastCheckTime = 0;
+
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'vi-VN';
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function playSiren() {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+            osc.frequency.linearRampToValueAtTime(880, audioCtx.currentTime + 0.5);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 1);
+        }
+
+        function success(pos) {
+            const now = Date.now();
+            if (now - lastCheckTime < 5000) return;
+            
+            lastCheckTime = now;
+            const speedMsRaw = pos.coords.speed || 0;
+            const speedKmh = (speedMsRaw * 3.6).toFixed(1);
+            
+            document.getElementById('speed-kmh').innerText = `${speedKmh} km/h`;
+            document.getElementById('speed-ms').innerText = `${speedMsRaw.toFixed(2)} m/s`;
+
+            if (speedKmh > speedLimit) {
+                violationCount++;
+                document.getElementById('alert-box').style.display = 'block';
+                document.getElementById('speed-kmh').style.color = 'red';
+
+                if (violationCount >= 5) {
+                    speak("Cảnh báo khẩn cấp!");
+                    playSiren();
+                } else {
+                    speak("Bạn đang chạy quá tốc độ!");
+                }
+            } else {
+                violationCount = 0;
+                document.getElementById('alert-box').style.display = 'none';
+                document.getElementById('speed-kmh').style.color = '#00ff00';
+            }
+        }
+
+        navigator.geolocation.watchPosition(success, null, { enableHighAccuracy: true });
+    </script>
+</body>
+</html>
